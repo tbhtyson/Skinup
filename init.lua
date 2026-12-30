@@ -78,16 +78,27 @@ local function show_upload_form(player, err, prefill)
 end
 
 local function show_preview_form(player, p)
+	-- Mirror how SkinsDB actually renders the skin (apply_skin_to_player):
+	-- its 4-material model (v10, v18, armor, wielditem). A 64x32 skin goes
+	-- in the v10 slot, a 64x64 (1.8 overlay) skin in the v18 slot — a 1.8
+	-- skin previewed in the wrong slot looks mangled even though it renders
+	-- fine on the player.
+	local mesh = "skinsdb_3d_armor_character_5.b3d"
 	-- Inline base64 texture, same pattern libskinupload uses for previews.
 	-- No closing "]": the engine's [png:] source takes everything after the
 	-- colon as base64, so a trailing bracket would corrupt the payload.
-	local tex = core.formspec_escape("[png:" .. core.encode_base64(p.data))
-		.. ",blank.png,blank.png,blank.png"
-	local mesh = player:get_properties().mesh or "character.b3d"
+	local png_tex = core.formspec_escape("[png:" .. core.encode_base64(p.data))
+	local w, h = png_dimensions(p.data)
+	local tex
+	if w == 64 and h == 64 then
+		tex = "blank.png," .. png_tex .. ",blank.png,blank.png"
+	else
+		tex = png_tex .. ",blank.png,blank.png,blank.png"
+	end
 	local fs = {
 		"formspec_version[7]",
 		"size[10,10]",
-		"label[0.5,0.3;Preview — does it look right? Some skins are bad-looking here but fine when you wear them!]",
+		"label[0.5,0.3;Preview — does it look right?]",
 		("model[0.5,0.8;4,7;preview;%s;%s;0,210;;true;;]"):format(mesh, tex),
 		"label[5,1.2;Name: " .. core.formspec_escape(p.sname ~= "" and p.sname or "(auto)") .. "]",
 		"label[5,1.9;Author: " .. core.formspec_escape(player:get_player_name()) .. "]",
