@@ -23,7 +23,7 @@ local http = core.request_http_api()
 
 -- [playername] = {url, b64, sname, data}
 local pending = {}
-local FORM = "skinupload:"
+local FORM = "Skinup:"
 
 -- ---------------------------------------------------------------- validate
 
@@ -157,7 +157,7 @@ local function commit(player, public)
 
 	local called, reg_ok, reg_err = pcall(skins.register_skin, textures_dir, fname)
 	if not (called and reg_ok) then
-		core.log("action", "skinupload: register_skin failed for " .. fname
+		core.log("action", "Skinup: register_skin failed for " .. fname
 			.. ": " .. tostring(called and reg_err or reg_ok))
 		pending[pname] = nil
 		core.close_formspec(pname, FORM .. "preview")
@@ -180,7 +180,7 @@ local function commit(player, public)
 		end
 	end)
 	if not media_ok and not public then
-		core.log("warning", "skinupload: dynamic_add_media failed for " .. fname)
+		core.log("warning", "Skinup: dynamic_add_media failed for " .. fname)
 		skins.set_player_skin(player, key)
 	end
 
@@ -213,7 +213,7 @@ local function start_submission(player, url, b64, sname)
 		if not url:match("^https?://") then
 			return show_upload_form(player, "URL must start with http:// or https://.", pending[pname])
 		end
-		http.fetch({ url = url, user_agent = "skinupload" }, function(res)
+		http.fetch({ url = url, user_agent = "Skinup" }, function(res)
 			local pl = core.get_player_by_name(pname)
 			local p = pending[pname]
 			if not pl or not p then
@@ -308,14 +308,14 @@ do
 						filename = fname,
 					})
 				else
-					core.log("warning", "skinupload: could not register " .. fname
+					core.log("warning", "Skinup: could not register " .. fname
 						.. ": " .. tostring(ok_reg and reason or res))
 				end
 			end
 		end
 	end)
 	if not ok_scan then
-		core.log("warning", "skinupload: startup scan failed: " .. tostring(scan_err))
+		core.log("warning", "Skinup: startup scan failed: " .. tostring(scan_err))
 	end
 end
 

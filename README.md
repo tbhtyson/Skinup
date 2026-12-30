@@ -1,4 +1,4 @@
-# skinupload
+# Skinup
 
 In-game skin uploads for [SkinsDB](https://content.luanti.org/packages/bell07/skinsdb/):
 players submit a 64x32 or 64x64 PNG (via URL or base64) and it becomes a SkinsDB skin —
@@ -8,7 +8,7 @@ players submit a 64x32 or 64x64 PNG (via URL or base64) and it becomes a SkinsDB
 
 - Requires Luanti 5.9+ (SkinsDB's minimum) and the `skinsdb` mod
 - Drop into your server's `mods/` folder
-- For the URL upload option, add `skinupload` to `secure.http_mods` in `minetest.conf`
+- For the URL upload option, add `skinup` to `secure.http_mods` in `minetest.conf`
 
 ## Usage
 
