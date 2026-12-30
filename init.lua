@@ -143,42 +143,57 @@ local function commit(player, public)
 	core.safe_file_write(meta_dir .. "/" .. stem .. ".txt",
 		table.concat({ sname, pname, "Unspecified" }, "\n"))
 
-	-- push the texture to clients before SkinsDB applies it
-	core.dynamic_add_media({
-		filepath = textures_dir .. "/" .. fname,
-		filename = fname,
-	}, function() end)
-
+	-- Register first (server-side), then push the texture to all clients.
+	-- A private skin is applied from the dynamic-add-media callback, which
+	-- fires once the texture is actually on the client: applying earlier
+	-- races with texture delivery and leaves the player with a broken skin.
 	local called, reg_ok, key_or_reason = pcall(skins.register_skin, textures_dir, fname)
-	if called and reg_ok then
+	if not (called and reg_ok) then
+		-- Registration failed (e.g. replacing a skin whose hand item is
+		-- already registered). File + meta stay on disk; the restart scan
+		-- picks it up.
+		core.log("action", "skinupload: register_skin failed for " .. fname
+			.. ": " .. tostring(key_or_reason))
+		local skin = skins.get(stem)
+		if skin then
+			skin:set_meta("name", sname)
+			skin:set_meta("author", pname)
+			skin:set_meta("license", "Unspecified")
+		end
 		pending[pname] = nil
 		core.close_formspec(pname, FORM .. "preview")
-		if public then
-			core.chat_send_player(pname,
-				"Public skin registered — everyone can select it in the skins menu.")
-		else
-			skins.set_player_skin(player, key_or_reason)
-			core.chat_send_player(pname, "Private skin applied. Remove it with /deleteskin.")
-		end
+		core.chat_send_player(pname,
+			"Skin saved; it will be fully registered on the next restart.")
 		return
 	end
+	local key = key_or_reason
 
-	-- Registration failed (e.g. replacing a skin whose hand item is already
-	-- registered). File + meta stay on disk; the restart scan picks it up.
-	core.log("action", "skinupload: register_skin failed for " .. fname
-		.. ": " .. tostring(key_or_reason))
-	local skin = skins.get(stem)
-	if skin then
-		skin:set_meta("name", sname)
-		skin:set_meta("author", pname)
-		skin:set_meta("license", "Unspecified")
+	local media_ok = core.dynamic_add_media({
+		filepath = textures_dir .. "/" .. fname,
+		filename = fname,
+	}, function(name)
+		-- fired for every player once the media is on their client
+		if name ~= pname or public then
+			return
+		end
+		local pl = core.get_player_by_name(pname)
+		if pl then
+			skins.set_player_skin(pl, key)
+		end
+	end)
+	if not media_ok and not public then
+		core.log("warning", "skinupload: dynamic_add_media failed for " .. fname)
+		skins.set_player_skin(player, key)
 	end
-	if not public and skin then
-		skins.set_player_skin(player, skin)
-	end
+
 	pending[pname] = nil
 	core.close_formspec(pname, FORM .. "preview")
-	core.chat_send_player(pname, "Skin saved; it will be fully registered on the next restart.")
+	if public then
+		core.chat_send_player(pname,
+			"Public skin registered — everyone can select it in the skins menu.")
+	else
+		core.chat_send_player(pname, "Private skin applied. Remove it with /deleteskin.")
+	end
 end
 
 -- ---------------------------------------------------------------- submission
