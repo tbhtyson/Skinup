@@ -78,8 +78,10 @@ local function show_upload_form(player, err, prefill)
 end
 
 local function show_preview_form(player, p)
-	-- inline base64 texture; same pattern libskinupload uses for previews
-	local tex = core.formspec_escape("[png:" .. core.encode_base64(p.data) .. "]")
+	-- Inline base64 texture, same pattern libskinupload uses for previews.
+	-- No closing "]": the engine's [png:] source takes everything after the
+	-- colon as base64, so a trailing bracket would corrupt the payload.
+	local tex = core.formspec_escape("[png:" .. core.encode_base64(p.data))
 		.. ",blank.png,blank.png,blank.png"
 	local mesh = player:get_properties().mesh or "character.b3d"
 	local fs = {
@@ -143,30 +145,26 @@ local function commit(player, public)
 	core.safe_file_write(meta_dir .. "/" .. stem .. ".txt",
 		table.concat({ sname, pname, "Unspecified" }, "\n"))
 
-	-- Register first (server-side), then push the texture to all clients.
-	-- A private skin is applied from the dynamic-add-media callback, which
-	-- fires once the texture is actually on the client: applying earlier
-	-- races with texture delivery and leaves the player with a broken skin.
-	local called, reg_ok, key_or_reason = pcall(skins.register_skin, textures_dir, fname)
+	-- Register with SkinsDB. Hand items can only be registered during mod
+	-- load (core.register_node is locked afterwards, and SkinsDB derives the
+	-- item name from core.get_current_modname(), which is nil in callbacks),
+	-- so for runtime uploads pre-create the skin object and skip the hand
+	-- registration. The skin renders fine without the hand item; it appears
+	-- after the next restart, when the load-time scan registers it properly.
+	local key = stem
+	local skin_obj = skins.get(key) or skins.new(key)
+	skin_obj.set_hand_from_texture = function() end
+
+	local called, reg_ok, reg_err = pcall(skins.register_skin, textures_dir, fname)
 	if not (called and reg_ok) then
-		-- Registration failed (e.g. replacing a skin whose hand item is
-		-- already registered). File + meta stay on disk; the restart scan
-		-- picks it up.
 		core.log("action", "skinupload: register_skin failed for " .. fname
-			.. ": " .. tostring(key_or_reason))
-		local skin = skins.get(stem)
-		if skin then
-			skin:set_meta("name", sname)
-			skin:set_meta("author", pname)
-			skin:set_meta("license", "Unspecified")
-		end
+			.. ": " .. tostring(called and reg_err or reg_ok))
 		pending[pname] = nil
 		core.close_formspec(pname, FORM .. "preview")
 		core.chat_send_player(pname,
-			"Skin saved; it will be fully registered on the next restart.")
+			"Skin saved, but registration failed — try again after a restart.")
 		return
 	end
-	local key = key_or_reason
 
 	local media_ok = core.dynamic_add_media({
 		filepath = textures_dir .. "/" .. fname,
@@ -290,22 +288,36 @@ end)
 
 -- Re-register existing skins and preload their textures: SkinsDB applies
 -- skins eagerly on join, so media must be ready before that happens.
-core.register_on_mods_loaded(function()
-	for _, fname in ipairs(core.get_dir_list(textures_dir, false)) do
-		if fname:match("^player%.") or fname:match("^character%.") then
-			local ok, err = pcall(skins.register_skin, textures_dir, fname)
-			if ok then
-				core.dynamic_add_media({
-					filepath = textures_dir .. "/" .. fname,
-					filename = fname,
-				}, function() end)
-			else
-				core.log("warning",
-					"skinupload: could not register " .. fname .. ": " .. tostring(err))
+--[[ Register skins that already exist on disk. This has to happen during
+mod load, not in a mods_loaded/after callback: SkinsDB's hand-item
+registration needs core.get_current_modname() (only set while a mod script
+runs) and core.register_node (only allowed before item definitions are
+finalized). Media added here is announced to joining clients, so previously
+uploaded skins render correctly from the first join after a restart. ]]--
+do
+	local ok_scan, scan_err = pcall(function()
+		for _, fname in ipairs(core.get_dir_list(textures_dir, false)) do
+			if fname:match("^player%.") or fname:match("^character%.") then
+				local ok_reg, res, reason = pcall(skins.register_skin, textures_dir, fname)
+				if ok_reg and res then
+					-- no callback: the engine forbids one at load time, and
+					-- nobody is connected yet anyway — the media joins the
+					-- announcement sent to joining clients
+					core.dynamic_add_media({
+						filepath = textures_dir .. "/" .. fname,
+						filename = fname,
+					})
+				else
+					core.log("warning", "skinupload: could not register " .. fname
+						.. ": " .. tostring(ok_reg and reason or res))
+				end
 			end
 		end
+	end)
+	if not ok_scan then
+		core.log("warning", "skinupload: startup scan failed: " .. tostring(scan_err))
 	end
-end)
+end
 
 -- ---------------------------------------------------------------- commands
 

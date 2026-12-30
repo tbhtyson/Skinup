@@ -6,7 +6,7 @@ players submit a 64x32 or 64x64 PNG (via URL or base64) and it becomes a SkinsDB
 
 ## Install
 
-- Requires Luanti 5.5+ (5.9+ recommended) and the `skinsdb` mod
+- Requires Luanti 5.9+ (SkinsDB's minimum) and the `skinsdb` mod
 - Drop into your server's `mods/` folder
 - For the URL upload option, add `skinupload` to `secure.http_mods` in `minetest.conf`
 
@@ -23,6 +23,8 @@ selectable by everyone. Player names containing a dot cannot have private skins
 (SkinsDB naming limitation) — such players should use public skins.
 
 Existing skins are re-registered and their textures preloaded at every server
-start, so wearing works immediately after a restart.
+start, so wearing works immediately after a restart. Skins uploaded during a
+running session get their hand item only after the next restart (Luanti allows
+item registration at mod-load time only); the skin itself renders right away.
 
 Skin-upload concept by Signal_ (libskinupload, CC0-1.0). This implementation: CC0-1.0.
