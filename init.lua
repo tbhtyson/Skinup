@@ -58,6 +58,7 @@ end
 local function show_upload_form(player, err, prefill)
 	prefill = prefill or {}
 	local fs = {
+		"formspec_version[7]",
 		"size[10,8.5]",
 		"label[0.5,0.3;Upload a skin (64x32 or 64x64 PNG)]",
 	}
@@ -73,7 +74,7 @@ local function show_upload_form(player, err, prefill)
 	fs[#fs + 1] = ("field[0.5,%s;6,0.5;sname;Skin name (optional):;%s]"):format(
 		y + 4.6, core.formspec_escape(prefill.sname or ""))
 	fs[#fs + 1] = ("button[6.8,%s;2.7,0.8;submit;Check & Preview]"):format(y + 4.5)
-	player:show_formspec(FORM .. "upload", table.concat(fs, ""))
+	core.show_formspec(player:get_player_name(), FORM .. "upload", table.concat(fs, ""))
 end
 
 local function show_preview_form(player, p)
@@ -82,6 +83,7 @@ local function show_preview_form(player, p)
 		.. ",blank.png,blank.png,blank.png"
 	local mesh = player:get_properties().mesh or "character.b3d"
 	local fs = {
+		"formspec_version[7]",
 		"size[10,10]",
 		"label[0.5,0.3;Preview — does it look right?]",
 		("model[0.5,0.8;4,7;preview;%s;%s;0,210;;true;;]"):format(mesh, tex),
@@ -93,7 +95,7 @@ local function show_preview_form(player, p)
 		"label[5,6.4;Everyone can select it.]",
 		"button[5,7.6;4,1;cancel;Discard]",
 	}
-	player:show_formspec(FORM .. "preview", table.concat(fs, ""))
+	core.show_formspec(player:get_player_name(), FORM .. "preview", table.concat(fs, ""))
 end
 
 -- ---------------------------------------------------------------- storage
@@ -150,6 +152,7 @@ local function commit(player, public)
 	local called, reg_ok, key_or_reason = pcall(skins.register_skin, textures_dir, fname)
 	if called and reg_ok then
 		pending[pname] = nil
+		core.close_formspec(pname, FORM .. "preview")
 		if public then
 			core.chat_send_player(pname,
 				"Public skin registered — everyone can select it in the skins menu.")
@@ -174,6 +177,7 @@ local function commit(player, public)
 		skins.set_player_skin(player, skin)
 	end
 	pending[pname] = nil
+	core.close_formspec(pname, FORM .. "preview")
 	core.chat_send_player(pname, "Skin saved; it will be fully registered on the next restart.")
 end
 
@@ -257,6 +261,7 @@ core.register_on_player_receive_fields(function(player, formname, fields)
 	end
 	if fields.cancel then
 		pending[pname] = nil
+		core.close_formspec(pname, FORM .. "preview")
 		return
 	end
 	if fields.confirm_private or fields.confirm_public then
