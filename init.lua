@@ -87,7 +87,7 @@ local function show_preview_form(player, p)
 	local fs = {
 		"formspec_version[7]",
 		"size[10,10]",
-		"label[0.5,0.3;Preview — does it look right?]",
+		"label[0.5,0.3;Preview — does it look right? Some skins are bad-looking here but fine when you wear them!]",
 		("model[0.5,0.8;4,7;preview;%s;%s;0,210;;true;;]"):format(mesh, tex),
 		"label[5,1.2;Name: " .. core.formspec_escape(p.sname ~= "" and p.sname or "(auto)") .. "]",
 		"label[5,1.9;Author: " .. core.formspec_escape(player:get_player_name()) .. "]",
